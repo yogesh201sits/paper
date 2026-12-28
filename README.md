@@ -5,13 +5,14 @@
 <h1 align="center">PAPER</h1>
 
 <p align="center">
-  <strong>A Multi-Agent AI Orchestration Platform</strong>
+  <strong>AI agents with their own computer.</strong>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js&logoColor=white" alt="Next.js" />
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/Bun-1.3-000000?style=flat-square&logo=bun&logoColor=white" alt="Bun" />
   <img src="https://img.shields.io/badge/Drizzle_ORM-0.45-C5F74F?style=flat-square&logo=drizzle&logoColor=black" alt="Drizzle ORM" />
   <img src="https://img.shields.io/badge/PostgreSQL-Neon-00E599?style=flat-square&logo=postgresql&logoColor=black" alt="PostgreSQL" />
   <img src="https://img.shields.io/badge/Clerk-Auth-6C47FF?style=flat-square&logo=clerk&logoColor=white" alt="Clerk" />
@@ -20,163 +21,105 @@
   <img src="https://img.shields.io/badge/Daytona-Sandbox-FF6A2A?style=flat-square" alt="Daytona" />
 </p>
 
-PAPER is a platform designed to build, orchestrate, and manage AI agents through a unified interface. It aims to simplify multi-agent workflows by providing a centralized environment for coordinating agents, managing tasks, and observing execution.
+---
 
-## Features
+Most AI chat apps can only talk about work. **PAPER** gives your agents a real computer to do it on.
 
-- **Multi-Agent Orchestration** — Coordinate multiple AI agents within a unified workflow.
-- **Agent Management** — Create, configure, and manage AI agents.
-- **Workflow Visualization** — Visualize agent workflows and execution paths.
-- **Task Management** — Track tasks, execution status, and workflow progress.
-- **Activity Monitoring** — Observe agent activity and execution history.
-- **AI Integration** — Integrate language models through OpenRouter.
-- **Execution Environment** — Support isolated execution environments through Daytona.
+Create specialized agents, put them in direct or group chats, and hand them real tasks. They open apps, read and edit files, run commands, control the desktop without guessing pixels, remember what matters, and pass work to each other — while you watch live or check in later.
 
-## Tech Stack
+## What Makes PAPER Different
 
-| Technology | Purpose |
+- **A real computer, not just a chat box** — Agents share an isolated cloud Linux desktop powered by Daytona, with a terminal, filesystem, and graphical UI.
+- **Native desktop control** — Instead of relying on screenshots and brittle coordinates, agents read the desktop's accessibility tree directly to find buttons, inputs, and menus, act on them, and verify what changed.
+- **Live desktop view** — Open the sandbox panel anytime to watch your agents work in real time via noVNC.
+- **Multiple agents, one team** — Create bots with distinct names, avatars, roles, and instructions. Chat one-on-one or bring several into the same group thread.
+- **Automatic handoffs** — When another agent in the chat is better suited for a subtask, the active agent hands it off and pulls the result back into one clear reply.
+- **Memory that sticks** — Each agent keeps its own persistent memory across conversations so you don't repeat context.
+- **Runs in the background** — Multi-step tasks stream smoothly and keep running asynchronously via Trigger.dev.
+
+## How It Works
+
+1. **Create an agent** — Pick a name, role, avatar, and instructions.
+2. **Start a chat** — Message one agent directly or form a group chat.
+3. **Give it a job** — The agent uses its cloud computer, memory, and teammates to get it done.
+4. **Watch it happen** — Follow the reply stream and view the live desktop when you want to see it in action.
+
+## Built With
+
+| Layer | Technology |
 |---|---|
-| Next.js | Application framework |
-| TypeScript | Type safety |
-| Tailwind CSS | Styling |
-| shadcn/ui | UI components |
-| Lucide React | Icons |
-| Drizzle ORM | Database ORM |
-| PostgreSQL | Database |
-| Clerk | Authentication |
-| OpenRouter | LLM integration |
-| Trigger.dev | Background task execution |
-| Daytona | Development environments |
-
-## Architecture
-
-PAPER follows a modular architecture with separate application, data, AI integration, and execution responsibilities.
-
-```text
-PAPER
-│
-├── Frontend
-│   ├── Dashboard
-│   ├── Agent Management
-│   ├── Workflow Canvas
-│   └── Activity Monitoring
-│
-├── Backend
-│   ├── API Routes
-│   ├── Agent Management
-│   ├── Workflow Management
-│   └── Task Execution
-│
-├── Integrations
-│   ├── OpenRouter
-│   ├── Trigger.dev
-│   └── Daytona
-│
-└── Database
-    ├── Drizzle ORM
-    └── PostgreSQL
-```
-
-*Architecture represents the intended system structure; individual modules may be under development.*
+| Framework | Next.js, React, TypeScript |
+| Styling & UI | Tailwind CSS, shadcn/ui, Lucide React |
+| Runtime & Tests | Bun |
+| Auth | Clerk |
+| Database | PostgreSQL (Neon), Drizzle ORM |
+| AI & Models | AI SDK, OpenRouter |
+| Background Jobs | Trigger.dev |
+| Cloud Computer | Daytona (Sandbox, Computer Use & Accessibility API) |
+| Live Desktop | noVNC |
 
 ## Getting Started
 
-### Prerequisites
-
-- Node.js
-- npm
-- PostgreSQL
-- Required API credentials for enabled integrations
-
-### Installation
-
-Clone the repository:
+### 1. Clone and install
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/yogesh201sits/paper.git
 cd paper
+bun install
 ```
 
-Install dependencies:
+### 2. Configure environment variables
 
-```bash
-npm install
-```
-
-### Environment Variables
-
-Create a `.env.local` file in the project root.
+Create `.env.local` in the project root:
 
 ```env
-DATABASE_URL="postgresql://postgres:password@localhost:5432/paper"
+DATABASE_URL="postgresql://..."
 
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
 CLERK_SECRET_KEY=
 
 OPENROUTER_API_KEY=
+TRIGGER_SECRET_KEY=
+
+DAYTONA_API_KEY=
+PAPER_SHARED_SANDBOX_ID=
 ```
 
-Add additional integration credentials as required by the enabled modules.
-
-### Database Setup
-
-Generate database migrations:
+### 3. Push the database schema
 
 ```bash
-npx drizzle-kit generate
+bun run db:migrate
 ```
 
-Apply migrations:
+### 4. Run locally
+
+Start the web app and Trigger.dev worker in separate terminals:
 
 ```bash
-npx drizzle-kit migrate
-```
-
-### Run Development Server
-
-```bash
-npm run dev
+bun run dev
+bun run trigger
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-## Project Structure
+## Testing
 
-```text
-paper/
-├── app/
-├── components/
-├── drizzle/
-├── db/
-│   └── schema.ts
-├── lib/
-├── public/
-├── drizzle.config.ts
-├── package.json
-└── README.md
+```bash
+bun test                                      # Unit tests
+bun run typecheck                             # Type check
+bun run lib/daytona-accessibility.example.ts  # Live desktop accessibility demo
 ```
-
-*The structure above is illustrative; align it with the actual repository.*
-
-## Roadmap
-
-- [ ] Agent creation and configuration
-- [ ] Multi-agent orchestration
-- [ ] Visual workflow builder
-- [ ] LLM provider integration
-- [ ] Workflow execution engine
-- [ ] Background task processing
-- [ ] Execution history and monitoring
-- [ ] Agent-to-agent communication
-- [ ] Improved observability and debugging
 
 ## Contributing
 
-Contributions, ideas, and suggestions are welcome.
+Fork the repo, create a branch, make your changes, and open a pull request.
 
-1. Fork the repository.
-2. Create a feature branch.
-3. Commit your changes.
-4. Open a pull request.
+## License
+
+Add a license before distributing this project.
 
 ---
+
+<p align="center">
+  <strong>PAPER</strong> · AI agents with their own computer
+</p>
