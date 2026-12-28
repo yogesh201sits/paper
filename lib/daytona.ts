@@ -11,7 +11,7 @@ export function getDaytona() {
   })
 }
 
-export const DEFAULT_SHARED_SANDBOX_ID = "cea517a4-935c-4b41-9b4f-878d7e9ea3df"
+export const DEFAULT_SHARED_SANDBOX_ID = "dbba95ab-fcfc-436f-9cbc-090dced8d7b4"
 
 export function getConfiguredSharedSandboxId() {
   return process.env.PAPER_SHARED_SANDBOX_ID || DEFAULT_SHARED_SANDBOX_ID

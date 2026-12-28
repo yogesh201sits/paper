@@ -156,7 +156,7 @@ export const chatResponseTask = task({
 Your role: ${selectedBot.job}
 Your instructions: ${selectedBot.instructions || "Use your expertise to help the user."}
 
-You can use the shared Daytona sandbox tools to run commands, work with files, and interact with its desktop. Use them when the task requires execution or inspection in an isolated environment; they provision or wake the shared sandbox only when first used. Your saved memory is specific to you.
+You can use the shared Daytona sandbox tools to run commands, work with files, and interact with its desktop using the native accessibility tools (desktopObserve, desktopFind, desktopFocus, desktopClick, desktopSetValue) along with keyboard and mouse controls. Use them when the task requires execution or inspection in an isolated environment; they provision or wake the shared sandbox only when first used. Your saved memory is specific to you.
 
 Other bots available for delegation:
 ${
@@ -227,7 +227,7 @@ You can use the shared Daytona sandbox tools to execute the delegated task when 
               }
             : {}),
         },
-        stopWhen: stepCountIs(10),
+        stopWhen: stepCountIs(15),
         onChunk: async ({ chunk }) => {
           if (chunk.type !== "text-delta") return
 
@@ -242,10 +242,33 @@ You can use the shared Daytona sandbox tools to execute the delegated task when 
             .where(eq(messages.id, assistantMessageId))
         },
       })
-      const text = await result.text
+      const [rawText, steps, finishReason] = await Promise.all([
+        result.text,
+        result.steps,
+        result.finishReason,
+      ])
 
-      if (!text.trim()) {
-        throw new Error("The model returned an empty response.")
+      let text = rawText.trim() || streamedText.trim()
+      if (!text) {
+        const toolCalls = steps.flatMap((step) =>
+          step.toolCalls.flatMap((call) => (call ? [call.toolName] : []))
+        )
+        console.warn("Model returned empty final text", {
+          chatId,
+          assistantMessageId,
+          modelName,
+          finishReason,
+          stepCount: steps.length,
+          toolCalls,
+        })
+
+        if (toolCalls.length > 0) {
+          text = `Completed ${steps.length} step(s) (${toolCalls.join(", ")}) with finish reason "${finishReason}", but the model did not produce a final text summary.`
+        } else {
+          throw new Error(
+            `The model returned an empty response (finishReason: ${finishReason}).`
+          )
+        }
       }
 
       await db
