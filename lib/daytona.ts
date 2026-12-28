@@ -11,10 +11,12 @@ export function getDaytona() {
   })
 }
 
-export const DEFAULT_SHARED_SANDBOX_ID = "dbba95ab-fcfc-436f-9cbc-090dced8d7b4"
-
 export function getConfiguredSharedSandboxId() {
-  return process.env.PAPER_SHARED_SANDBOX_ID || DEFAULT_SHARED_SANDBOX_ID
+  const sandboxId = process.env.PAPER_SHARED_SANDBOX_ID?.trim()
+  if (!sandboxId) {
+    throw new Error("PAPER_SHARED_SANDBOX_ID is not configured.")
+  }
+  return sandboxId
 }
 
 export const MEMORY_DIRECTORY = "memories"

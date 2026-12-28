@@ -22,8 +22,8 @@ export default async function SandboxPage() {
   const { userId } = await auth()
   if (!userId) redirect("/")
 
-  const sandboxId = getConfiguredSharedSandboxId()
-  const configured = Boolean(process.env.DAYTONA_API_KEY)
+  const sandboxId = process.env.PAPER_SHARED_SANDBOX_ID?.trim() || null
+  const configured = Boolean(process.env.DAYTONA_API_KEY && sandboxId)
   let sandbox: {
     id: string
     name: string
@@ -34,7 +34,7 @@ export default async function SandboxPage() {
   } | null = null
   let connectionError: string | null = null
 
-  if (configured) {
+  if (configured && sandboxId) {
     try {
       const instance = await getDaytona().get(sandboxId)
       sandbox = {
@@ -115,9 +115,9 @@ export default async function SandboxPage() {
           <section className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-5">
             <h2 className="font-semibold">Daytona is not configured</h2>
             <p className="mt-2 text-sm leading-6 text-[#737373]">
-              Add <code className="font-mono">DAYTONA_API_KEY</code> to the
-              server environment to connect agents to the shared sandbox
-              <code className="ml-1 font-mono">{sandboxId}</code>.
+              Add <code className="font-mono">DAYTONA_API_KEY</code> and{" "}
+              <code className="font-mono">PAPER_SHARED_SANDBOX_ID</code> to the
+              server environment to connect agents to the shared sandbox.
             </p>
           </section>
         )}
@@ -137,7 +137,7 @@ export default async function SandboxPage() {
                     <p className="mt-1 truncate text-sm text-[#737373]">
                       {sandbox
                         ? `Sandbox ID: ${sandbox.id}`
-                        : `Sandbox ID: ${sandboxId}`}
+                        : `Sandbox ID: ${sandboxId ?? "Not configured"}`}
                     </p>
                   </div>
                 </div>
