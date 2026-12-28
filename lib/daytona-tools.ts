@@ -6,8 +6,12 @@ import {
   getSharedSandbox,
   MEMORY_DIRECTORY,
   readBotMemory,
-  takeSandboxScreenshot,
 } from "@/lib/daytona"
+import {
+  createDesktopAccessibility,
+  toCompactObservation,
+  type DesktopAccessibility,
+} from "@/lib/daytona-accessibility"
 import type { HandoffTools } from "@/lib/handoff-tool"
 
 // Enough for a model to work with, without one noisy command filling its context
@@ -23,26 +27,6 @@ const point = {
   y: z.number().int().describe("Pixels from the top edge of the screen"),
 }
 
-type Screenshot = Awaited<ReturnType<typeof takeSandboxScreenshot>>
-
-// The model gets the picture itself rather than its base64 as text
-function screenshotToModelOutput({ output }: { output: Screenshot }) {
-  return {
-    type: "content" as const,
-    value: [
-      {
-        type: "text" as const,
-        text: `Screenshot of the ${output.width}x${output.height} screen. Coordinates are in pixels from the top left.`,
-      },
-      {
-        type: "file" as const,
-        mediaType: output.mediaType,
-        data: { type: "data" as const, data: output.base64 },
-      },
-    ],
-  }
-}
-
 // Each bot gets its own memory file while sharing the same lazily started runtime.
 export function createSandboxTools(
   getSandboxId: () => string | Promise<string>,
@@ -50,6 +34,23 @@ export function createSandboxTools(
 ) {
   const sandboxes = new Map<string, Promise<Sandbox>>()
   const desktops = new Map<string, Promise<Sandbox>>()
+  const accessibilityClients = new Map<string, Promise<DesktopAccessibility>>()
+
+  async function getAccessibility(): Promise<DesktopAccessibility> {
+    const id = await getSandboxId()
+
+    let client = accessibilityClients.get(id)
+    if (!client) {
+      client = getDesktop()
+        .then((sandbox) => createDesktopAccessibility(sandbox))
+        .catch((error) => {
+          accessibilityClients.delete(id)
+          throw error
+        })
+      accessibilityClients.set(id, client)
+    }
+    return client
+  }
 
   async function getSandbox() {
     const id = await getSandboxId()
@@ -299,20 +300,89 @@ export function createSandboxTools(
       },
     }),
 
-    viewScreen: tool({
+    desktopObserve: tool({
       description:
-        "Look at your sandbox's desktop yourself. Use this whenever you need to see the screen to do your work, such as before clicking and after an action to check what happened. The person you are talking to does not see this screenshot.",
-      inputSchema: z.object({}),
-      execute: async () => takeSandboxScreenshot(await getDesktop()),
-      toModelOutput: screenshotToModelOutput,
+        "Read the desktop's native accessibility tree as structured JSON (roles, names, states, hierarchy) without taking a screenshot. Defaults to maxDepth 4 to keep output compact.",
+      inputSchema: z.object({
+        scope: z.enum(["all", "focused", "pid"]).default("all"),
+        pid: z.number().int().optional(),
+        maxDepth: z.number().int().min(0).max(12).default(4),
+        role: z.string().optional().describe("Optional role filter, e.g. button"),
+      }),
+      execute: async ({ scope, pid, maxDepth, role }) => {
+        const desktop = await getAccessibility()
+        const observation = await desktop.observe({
+          scope,
+          pid,
+          maxDepth,
+          role,
+        })
+        return toCompactObservation(observation)
+      },
     }),
 
-    showScreen: tool({
+    desktopFind: tool({
       description:
-        "Show your sandbox's desktop to the person you are talking to: the screenshot appears in the chat, and you see it too. Use this only when they ask to see the screen or what is on it.",
-      inputSchema: z.object({}),
-      execute: async () => takeSandboxScreenshot(await getDesktop()),
-      toModelOutput: screenshotToModelOutput,
+        "Find desktop UI elements by semantic role and accessible name using the native accessibility tree. Returns matching element references with observationId and parent context.",
+      inputSchema: z.object({
+        role: z.string().optional(),
+        name: z.string().optional(),
+        match: z.enum(["exact", "substring"]).default("exact"),
+        scope: z.enum(["all", "focused", "pid"]).default("all"),
+        includeDisabled: z.boolean().default(true),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
+      execute: async (query) => {
+        const desktop = await getAccessibility()
+        return desktop.findAll(query)
+      },
+    }),
+
+    desktopFocus: tool({
+      description:
+        "Focus a desktop UI element using a reference returned by desktopFind/desktopObserve. Revalidates the reference before focusing and verifies the result.",
+      inputSchema: z.object({
+        id: z.string().min(1),
+        role: z.string().min(1),
+        name: z.string().optional(),
+        observationId: z.string().min(1),
+      }),
+      execute: async (ref) => {
+        const desktop = await getAccessibility()
+        return desktop.focus(ref)
+      },
+    }),
+
+    desktopClick: tool({
+      description:
+        "Invoke a desktop UI element's native accessible action (e.g. click) using a reference returned by desktopFind/desktopObserve. Revalidates the reference and verifies the UI transition.",
+      inputSchema: z.object({
+        id: z.string().min(1),
+        role: z.string().min(1),
+        name: z.string().optional(),
+        observationId: z.string().min(1),
+        action: z.string().optional(),
+      }),
+      execute: async ({ action, ...ref }) => {
+        const desktop = await getAccessibility()
+        return desktop.click(ref, { action })
+      },
+    }),
+
+    desktopSetValue: tool({
+      description:
+        "Set the value of a desktop UI input element using a reference returned by desktopFind/desktopObserve. Revalidates the reference and verifies the UI transition.",
+      inputSchema: z.object({
+        id: z.string().min(1),
+        role: z.string().min(1),
+        name: z.string().optional(),
+        observationId: z.string().min(1),
+        value: z.string(),
+      }),
+      execute: async ({ value, ...ref }) => {
+        const desktop = await getAccessibility()
+        return desktop.setValue(ref, value)
+      },
     }),
   }
 }
